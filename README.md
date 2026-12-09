@@ -10,8 +10,10 @@
 `f2fsck, losetup, mkf2fs, kmod-fs-f2fs, kmod-mmc` 等
 
 添加集成软件包
-`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd, luci-app-thunder, luci-app-openclash`
+`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd, luci-app-thunder, luci-app-openclash, luci-theme-vantage`
 
+> 默认主题为 `luci-theme-vantage`（上游仅支持 OpenWrt 24.10 / 25.12，本固件为 21.02，未验证，LuCI 界面可能异常；bootstrap 主题保留作回退）。
+>
 > 注意：`luci-app-easymesh` 基于 batman-adv + 802.11s，需要开源无线驱动，与本固件的 mtwifi 原厂驱动可能不兼容，组网功能未验证；`luci-app-taskplan` 为 JS 版（适配新版 LuCI），在本固件的 21.02 LuCI 上未验证。
 
 

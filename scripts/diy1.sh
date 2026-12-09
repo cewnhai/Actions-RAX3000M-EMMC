@@ -25,3 +25,4 @@ git clone --depth 1 https://github.com/destan19/OpenAppFilter.git
 git clone --depth 1 https://github.com/sbwml/luci-app-openlist2.git openlist
 git clone --depth 1 https://github.com/sirpdboy/luci-app-taskplan.git
 git clone --depth 1 https://github.com/aquariuspj/luci-app-thunder.git
+git clone --depth 1 https://github.com/anothaDev/luci-theme-vantage.git
