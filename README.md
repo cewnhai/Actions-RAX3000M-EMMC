@@ -9,6 +9,11 @@
 固件默认选中软件包
 `f2fsck, losetup, mkf2fs, kmod-fs-f2fs, kmod-mmc` 等
 
+添加集成软件包
+`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd, luci-app-thunder, luci-app-openclash`
+
+> 注意：`luci-app-easymesh` 基于 batman-adv + 802.11s，需要开源无线驱动，与本固件的 mtwifi 原厂驱动可能不兼容，组网功能未验证；`luci-app-taskplan` 为 JS 版（适配新版 LuCI），在本固件的 21.02 LuCI 上未验证。
+
 
 加入由 [1715173329 天灵](https://github.com/1715173329) 使用 js 重写，[237大佬](https://www.right.com.cn/forum/?364126) 适配硬件 QoS 的 [luci-app-eqos-mtk](https://github.com/padavanonly/immortalwrt-mt798x/commit/7c8019ce4bcb1a79c01c517b62e49f059ca70049)
 
