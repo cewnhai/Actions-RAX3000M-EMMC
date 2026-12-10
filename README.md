@@ -9,11 +9,11 @@
 `f2fsck, losetup, mkf2fs, kmod-fs-f2fs, kmod-mmc` 等
 
 添加集成软件包
-`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-theme-maofan（猫点饭）, luci-theme-argon`
+`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-theme-maofan（猫点饭）, luci-theme-argon, luci-theme-vantage`
 
-> 默认主题为猫点饭 `luci-theme-maofan`（含 luci-app-maofan / maofan-data / maofan-stun），另带 Argon 主题（浅色模式在 Argon 设置里选）和 bootstrap 回退。原 vantage 主题在 21.02 实测用不了，已删除。
+> 默认主题为猫点饭 `luci-theme-maofan`（含 luci-app-maofan / maofan-data / maofan-stun），另带 Argon（浅色模式在 Argon 设置里选）、Vantage 和 bootstrap 回退，三主题并存、默认猫点饭。
 >
-> 注意：`luci-app-easymesh` 基于 batman-adv + 802.11s，需要开源无线驱动，与本固件的 mtwifi 原厂驱动可能不兼容，组网功能未验证；网速控制 `luci-app-eqos-mtk` 已按需删除。
+> 注意：`luci-app-easymesh` 基于 batman-adv + 802.11s，需要开源无线驱动，与本固件的 mtwifi 原厂驱动可能不兼容，组网功能未验证；网速控制 `luci-app-eqos-mtk`、DDNS-GO 已按需删除。WiFi 名 2.4G/5G 均为「十三幺」（无密码）。OpenClash 插件为 vernesong master 最新版，编译时自动内置 MetaCubeX/mihomo 最新内核（clash_meta）。猫点饭仪表盘存储显示第七分区 /mnt/mmcblk0p7 大空间（p7 自动挂载）。
 
 
 
@@ -40,7 +40,7 @@
 - 默认构建 eeprom 替换为 H3C NX30 Pro 提取版本（来自 [237大佬](https://www.right.com.cn/forum/?364126) 提取）以增大无线功率，**原厂 eeprom 无线信号 2.4G: 23dBm, 5G: 22dBm；替换 nx30pro_eeprom 后 2.4G: 25dBm, 5G: 24dBm**。如需恢复使用默认 eeprom 请在 Run workflow 时取消勾选 “Use nx30pro eeprom”，或在 workflow 配置文件中将 `USE_NX30PRO_EEPROM` 中 `default: true` 的 true 改为 false，重新编译刷入使用  
   > eMMC 设备读取 eeprom 方式与 nand 闪存设备不同，所以修改方式也不同。其他设备包括 CMCC RAX3000M nand 版本若希望使用高功率 eeprom 可直接改用 237 的 https://github.com/padavanonly/immortalwrt-mt798x 仓库源码编译，或参考 https://github.com/padavanonly/immortalwrt-mt798x/commit/32ccfa4af7cd8eb6193c0394a06f5d32ac49c1f7 进行修改
 
-- 默认使用 26 MHz 闪存频率，52 MHz 下闪存读写速率相较 26 MHz 下翻倍，可达到 40MB/s 以上，**但部分机器因闪存体质差异，使用 52 MHz 闪存频率固件可能会出现 I/O 报错 (`dmesg | grep error` 查看)，无法正常使用，甚至可能无法启动**，你可以在 [Releases](https://github.com/AngelaCooljx/Actions-rax3000m-emmc/releases) 处查找不同闪存频率固件。新源码 DTS 默认 52MHz，本仓库默认在编译时降为 26MHz；自行构建 52 MHz 版本在 Run workflow 时勾选 “Use 52MHz max-frequency”
+- 默认使用 26 MHz 闪存频率，52 MHz 下闪存读写速率相较 26 MHz 下翻倍，可达到 40MB/s 以上，**但部分机器因闪存体质差异，使用 52 MHz 闪存频率固件可能会出现 I/O 报错 (`dmesg | grep error` 查看)，无法正常使用，甚至可能无法启动**，你可以在 [Releases](https://github.com/AngelaCooljx/Actions-rax3000m-emmc/releases) 处查找不同闪存频率固件。新源码 DTS 默认 52MHz，本仓库默认在编译时降为 26MHz；Run workflow 时 FREQ 选项可选 26 / 52 / both（both 为 26MHz 与 52MHz 同时并行编译两个版本）。编译产物文件名带日期时间节点（如 -20261211-0132），下载不覆盖旧文件
 
 ## 如何刷入
 参考 https://t.me/nanopi_r2s/637 刷入单分区版 GPT BL2 FIP, 再通过 custom U-Boot 刷写 sysupgrade.bin 固件

@@ -1,6 +1,33 @@
 #!/bin/sh
-# 猫点饭默认主题（上游 30-luci-theme-maofan 只注册不激活，此脚本补激活）
+# 99 号：排在各主题 30 号注册脚本之后，强制猫点饭为默认主题
+# （argon/vantage 的 30 号脚本首启都会抢设默认，这里覆盖回来）
 uci -q set luci.themes.Maofan=/luci-static/maofan
 uci -q set luci.main.mediaurlbase=/luci-static/maofan
 uci commit luci
+
+# WiFi 名：2.4G/5G 都叫「十三幺」，无密码保持不变
+# boot 顺序：wifi config 先生成 wireless，uci-defaults 后执行，此时改无需 wifi reload
+[ -f /etc/config/wireless ] || /sbin/wifi config
+found=0
+for s in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do
+    uci set "wireless.$s.ssid=十三幺"
+    found=1
+done
+uci commit wireless
+
+# p7 大分区自动挂载到 /mnt/mmcblk0p7（猫点饭仪表盘存储显示它；不存在则跳过）
+if [ -b /dev/mmcblk0p7 ]; then
+    uci -q delete fstab.p7
+    uci set fstab.p7=mount
+    uci set fstab.p7.device=/dev/mmcblk0p7
+    uci set fstab.p7.target=/mnt/mmcblk0p7
+    uci set fstab.p7.fstype=ext4
+    uci set fstab.p7.enabled=1
+    uci commit fstab
+    mkdir -p /mnt/mmcblk0p7
+    mount /dev/mmcblk0p7 /mnt/mmcblk0p7 2>/dev/null || true
+fi
+
+# wireless 没生成时保留脚本下次开机重试（主题/fstab 已设，重复执行无害）
+[ "$found" = "1" ] || exit 1
 exit 0

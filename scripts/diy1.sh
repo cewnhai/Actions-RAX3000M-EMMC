@@ -30,5 +30,10 @@ mkdir -p maofan
 cp -r maofan-src/packages/* maofan/
 rm -rf maofan-src
 
-# 注：已删除 luci-theme-vantage 拉取；7zz-openwrt 未拉取（见核查报告：旧配置无 7zz 符号选中，
+# vantage 主题（24.10 支持；只取主题包，默认仍猫点饭，见 99 号 uci-defaults 覆盖）
+git clone --depth 1 https://github.com/anothaDev/luci-theme-vantage.git vantage-src
+cp -r vantage-src/luci-theme-vantage ./luci-theme-vantage
+rm -rf vantage-src
+
+# 注：7zz-openwrt 未拉取（见核查报告：旧配置无 7zz 符号选中，
 # 24.10 feeds 自带 p7zip，如编译报缺 7z 再加回 kkstone/7zz-openwrt 一行）

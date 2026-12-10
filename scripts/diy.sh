@@ -20,3 +20,6 @@ sed -i "s,mirrors.vsean.net/openwrt,mirrors.sjtug.sjtu.edu.cn/immortalwrt,g" pac
 # 已删除旧版三组 patch（21_ethinfo.js 替换、ca-certificates Makefile 替换、
 # iptables/netfilter patch）：均为 21.02/Passwall 时代补丁，新源码对应文件已是新版，
 # 强行覆盖会降级/打不上。见核查报告不确定项。
+
+# 猫点饭仪表盘存储改显示 p7（patch 源码 snapshot.uc，失败则编译报错提醒上游变更）
+python3 "$GITHUB_WORKSPACE/scripts/patch-maofan.py" package/maofan/maofan-data/root/usr/share/maofan/snapshot.uc
