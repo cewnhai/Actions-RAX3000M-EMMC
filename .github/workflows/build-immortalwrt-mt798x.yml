@@ -39,7 +39,7 @@ on:
     - cron: 0 8 * * 2
 
 env:
-  REPO_URL: https://github.com/hanwckf/immortalwrt-mt798x
+  REPO_URL: https://github.com/padavanonly/immortalwrt-mt798x-6.6
   FREE_DISK_SH: scripts/free_disk_space.sh
   ENV_SH: scripts/environment.sh
   DIY_SH: scripts/diy.sh
@@ -83,14 +83,14 @@ jobs:
     - name: 克隆源码
       working-directory: /workdir
       run: |
-        git clone --depth 1 $REPO_URL openwrt
+        git clone --depth 1 -b openwrt-24.10-6.6 $REPO_URL openwrt
         ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
 
     - name: 开启缓存
       uses: klever1988/cachewrtbuild@main
       with:
         ccache: 'true'
-        mixkey: 'openwrt21-cortexa53'
+        mixkey: 'openwrt2410-cortexa53'
         prefix: ${{ github.workspace }}/openwrt
 
     - name: 更新 & 安装 feeds & 执行脚本
@@ -105,20 +105,6 @@ jobs:
     - name: 升级部分软件及 Go 语言
       run: |
         cd openwrt
-        # 清理待替换软件包
-        rm -rf feeds/packages/net/{xray-core,v2ray-core,v2ray-geodata,sing-box,frp,zerotier,natmap,ddns-go}
-        rm -rf feeds/luci/luci-app-frp*
-        rm -rf feeds/packages/utils/zoneinfo
-
-        # 使用 sparse-checkout 拉取需要的单一目录（替代失效的 jsDelivr wget 递归）
-        git clone --depth 1 --filter=blob:none --sparse https://github.com/immortalwrt/packages temp_pkg
-        cd temp_pkg
-        git sparse-checkout set net/natmap net/ddns-go utils/zoneinfo
-        cp -r net/natmap ../feeds/packages/net/
-        cp -r net/ddns-go ../feeds/packages/net/
-        cp -r utils/zoneinfo ../feeds/packages/utils/
-        cd .. && rm -rf temp_pkg
-        
         # 升级 Golang
         rm -rf feeds/packages/lang/golang
         git clone --depth 1 https://github.com/sbwml/packages_lang_golang -b 26.x feeds/packages/lang/golang
@@ -130,31 +116,21 @@ jobs:
         [ -e files ] && mv files openwrt/files
         cat configs/rax3000m-emmc_mtksdk.config >> openwrt/.config
 
-    - name: 设置无线控制界面样式
-      if: env.USE_MTWIFI_CFG == 'true'
-      run: |
-        sed -i '/CONFIG_PACKAGE_luci-app-mtk=y/{N;N;N;s/CONFIG_PACKAGE_luci-app-mtk=y\nCONFIG_PACKAGE_luci-i18n-mtk-zh-cn=y\nCONFIG_PACKAGE_wifi-profile=y\nCONFIG_WIFI_NORMAL_SETTING=y/CONFIG_PACKAGE_lua-cjson=y\nCONFIG_PACKAGE_luci-app-mtwifi-cfg=y\nCONFIG_PACKAGE_luci-i18n-mtwifi-cfg-zh-cn=y\nCONFIG_PACKAGE_mtwifi-cfg=y/}' openwrt/.config
-   
     - name: 设置是否使用 nx30pro eeprom
       if: env.USE_NX30PRO_EEPROM == 'true'
       run: |
         mkdir -p openwrt/files/lib/firmware
         cp eeprom/nx30pro_eeprom.bin openwrt/files/lib/firmware/MT7981_iPAiLNA_EEPROM.bin
         chmod 755 openwrt/files/lib/firmware/MT7981_iPAiLNA_EEPROM.bin
-        sed -i 's/caldata_extract_mmc/# caldata_extract_mmc/' openwrt/target/linux/mediatek/mt7981/base-files/lib/preinit/90_extract_caldata
+        sed -i 's/caldata_extract_mmc/# caldata_extract_mmc/' openwrt/target/linux/mediatek/filogic/base-files/lib/preinit/90_extract_caldata
     
     - name: 设置 dts 闪存频率
-      if: env.USE_52MHZ == 'true'
+      if: env.USE_52MHZ == 'false'
       run: |
-        # 动态匹配目标 DTS 文件
-        DTS_PATH=$(find openwrt/target/linux/mediatek/ -name "mt7981-cmcc-rax3000m-emmc.dts" | head -n 1)
-        if [ -n "$DTS_PATH" ] && [ -f "$DTS_PATH" ]; then
-          sed -i -e '/bus-width = <8>;/ a\	cap-mmc-highspeed;' "$DTS_PATH"
-          sed -i 's/26000000/52000000/g' "$DTS_PATH"
-          grep max-frequency "$DTS_PATH" || true
-        else
-          echo "警告: 未找到目标 DTS 文件"
-        fi
+        DTS_PATH=openwrt/target/linux/mediatek/dts/mt7981b-cmcc-rax3000m-emmc-mtk.dts
+        sed -i '/cap-mmc-highspeed;/d' "$DTS_PATH"
+        sed -i 's/52000000/26000000/g' "$DTS_PATH"
+        grep -A2 'bus-width' "$DTS_PATH" || true
 
     - name: SSH 链接
       uses: owenthereal/action-upterm@v1
@@ -230,7 +206,7 @@ jobs:
         fi
 
         # 安全提取频率
-        DTS_PATH=$(find openwrt/target/linux/mediatek/ -name "mt7981-cmcc-rax3000m-emmc.dts" | head -n 1)
+        DTS_PATH=$(find openwrt/target/linux/mediatek/ -name "mt7981b-cmcc-rax3000m-emmc-mtk.dts" | head -n 1)
         raw_frequency=$(grep -oP "max-frequency = <\K[0-9]*" "$DTS_PATH" || true)
         if [ -n "$raw_frequency" ]; then
           max_frequency=$((raw_frequency / 1000000))
