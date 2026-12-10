@@ -30,11 +30,12 @@ on:
         required: true
         default: true
         type: boolean
-      USE_52MHZ:
-        description: 'Use 52MHz max-frequency'
+      FREQ:
+        description: 'Flash frequency: 26 / 52 / both'
         required: true
-        default: false
-        type: boolean
+        default: '26'
+        type: choice
+        options: ['26', '52', 'both']
   schedule:
     - cron: 0 8 * * 2
 
@@ -52,6 +53,10 @@ env:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        freq: ${{ (github.event.inputs.FREQ == 'both' && fromJSON('["26","52"]')) || (github.event.inputs.FREQ == '52' && fromJSON('["52"]')) || fromJSON('["26"]') }}
 
     steps:
     - name: 检出仓库代码
@@ -64,7 +69,8 @@ jobs:
         # 兼容定时触发 (schedule) 时的默认值回退
         echo "USE_MTWIFI_CFG=${{ github.event.inputs.USE_MTWIFI_CFG || 'true' }}" >> $GITHUB_ENV
         echo "USE_NX30PRO_EEPROM=${{ github.event.inputs.USE_NX30PRO_EEPROM || 'true' }}" >> $GITHUB_ENV
-        echo "USE_52MHZ=${{ github.event.inputs.USE_52MHZ || 'false' }}" >> $GITHUB_ENV
+        echo "FREQ=${{ github.event.inputs.FREQ || '26' }}" >> $GITHUB_ENV
+        echo "USE_52MHZ=${{ matrix.freq == '52' }}" >> $GITHUB_ENV
         echo "DEVICE_NAME=_rax3000m-emmc" >> $GITHUB_ENV
         echo "FILE_DATE=_$(date +"%Y%m%d%H%M")" >> $GITHUB_ENV
 
@@ -90,7 +96,7 @@ jobs:
       uses: klever1988/cachewrtbuild@main
       with:
         ccache: 'true'
-        mixkey: 'openwrt2410-cortexa53'
+        mixkey: 'openwrt2410-cortexa53-${{ matrix.freq }}mhz'
         prefix: ${{ github.workspace }}/openwrt
 
     - name: 更新 & 安装 feeds & 执行脚本
@@ -113,8 +119,19 @@ jobs:
 
     - name: 导入补丁和配置
       run: |
-        [ -e files ] && mv files openwrt/files
+        [ -e files ] && mkdir -p openwrt/files && cp -r files/. openwrt/files/
         cat configs/rax3000m-emmc_mtksdk.config >> openwrt/.config
+
+    - name: 内置 OpenClash 最新内核
+      run: |
+        set -e
+        ver=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/MetaCubeX/mihomo/releases/latest | sed 's#.*/tag/##')
+        echo "mihomo $ver"
+        curl -fL --retry 3 -o /tmp/mihomo.gz "https://github.com/MetaCubeX/mihomo/releases/download/${ver}/mihomo-linux-arm64-${ver}.gz"
+        mkdir -p openwrt/files/etc/openclash/core
+        gunzip -c /tmp/mihomo.gz > openwrt/files/etc/openclash/core/clash_meta
+        chmod +x openwrt/files/etc/openclash/core/clash_meta
+        ls -lh openwrt/files/etc/openclash/core/clash_meta
 
     - name: 设置是否使用 nx30pro eeprom
       if: env.USE_NX30PRO_EEPROM == 'true'
@@ -160,7 +177,7 @@ jobs:
       uses: actions/upload-artifact@v4
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
       with:
-        name: OpenWrt_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        name: OpenWrt_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}-${{ matrix.freq }}MHz
         path: openwrt/bin
 
     - name: 整理文件
@@ -172,6 +189,11 @@ jobs:
         rm -rf *.json 
         rm -rf *.manifest 
         rm -rf packages
+        ts=$(date +"%Y%m%d-%H%M")
+        for f in *.bin; do mv "$f" "${f%.bin}-${ts}.bin"; done
+        rm -f sha256sums
+        sha256sum *.bin > sha256sums
+        ls -l
         echo "FIRMWARE=$PWD" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
@@ -179,7 +201,7 @@ jobs:
       uses: actions/upload-artifact@v4
       if: env.UPLOAD_FIRMWARE == 'true' && steps.organize.outputs.status == 'success' && !cancelled()
       with:
-        name: OpenWrt_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        name: OpenWrt_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}-${{ matrix.freq }}MHz
         path: ${{ env.FIRMWARE }}
 
     - name: 生成发布标签
@@ -233,7 +255,7 @@ jobs:
       uses: dev-drprasad/delete-older-releases@v0.3.4
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       with:
-        keep_latest: 7
+        keep_latest: 14
         delete_tags: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
