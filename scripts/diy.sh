@@ -1,20 +1,22 @@
 #!/bin/bash
+# 24.10 版 diy.sh（feeds install 后、cwd=openwrt 执行）
 
-#更改默认 LAN 地址为192.168.5.1
-sed -i 's/192.168.1.1/192.168.5.1/g' package/base-files/files/bin/config_generate
+# 默认 LAN 192.168.5.1
+# 注意：新源码 config_generate 默认已是 192.168.6.1（padavanonly 改的），不再是 192.168.1.1，
+# 旧 sed 's/192.168.1.1/.../' 在新源码匹配不到，必须改下面这行
+sed -i 's/192.168.6.1/192.168.5.1/g' package/base-files/files/bin/config_generate
 
-#默认账户名为 root，密码为空
+# root 空密码：新源码 etc/shadow 已是 root:::（空），此行保留作保险，路径不变
 sed -i 's/^root:[^:]*:/root::/' package/base-files/files/etc/shadow
 
-#更改默认源地址为上海交大源
+# 默认源上海交大：路径不变，新源码 99-default-settings-chinese 仍含 mirrors.vsean.net/openwrt
 sed -i "s,mirrors.vsean.net/openwrt,mirrors.sjtug.sjtu.edu.cn/immortalwrt,g" package/emortal/default-settings/files/99-default-settings-chinese
 
-#添加kmod-ipt-socket等Passwall必须模块
-rm -rf $GITHUB_WORKSPACE/openwrt/package/emortal/autocore/files/generic/21_ethinfo.js
-cp -rf $GITHUB_WORKSPACE/patchs/21_ethinfo.js $GITHUB_WORKSPACE/openwrt/package/emortal/autocore/files/generic/21_ethinfo.js
-rm -rf $GITHUB_WORKSPACE/openwrt/package/system/ca-certificates/Makefile
-cp -rf $GITHUB_WORKSPACE/patchs/ca-Makefile $GITHUB_WORKSPACE/openwrt/package/system/ca-certificates/Makefile
-cp -rf $GITHUB_WORKSPACE/patchs/iptables-makefile.patch $GITHUB_WORKSPACE/openwrt/p1.patch
-patch -p1 < $GITHUB_WORKSPACE/openwrt/p1.patch
-cp -rf $GITHUB_WORKSPACE/patchs/netfilter.patch $GITHUB_WORKSPACE/openwrt/p2.patch
-patch -p1 < $GITHUB_WORKSPACE/openwrt/p2.patch
+# 猫点饭设为默认主题：上游自带 30-luci-theme-maofan 只注册 luci.themes.Maofan、不设默认，
+# 故自加 uci-defaults（编号 99 保证在 30 之后执行）。workflow 的「导入补丁和配置」步会
+# 把仓库 files/ 移到 openwrt/files，文件见 prep 的 files/etc/uci-defaults/99-set-maofan-default，
+# 推送时放到仓库 files/etc/uci-defaults/ 下即可，此处不再重复写。
+
+# 已删除旧版三组 patch（21_ethinfo.js 替换、ca-certificates Makefile 替换、
+# iptables/netfilter patch）：均为 21.02/Passwall 时代补丁，新源码对应文件已是新版，
+# 强行覆盖会降级/打不上。见核查报告不确定项。

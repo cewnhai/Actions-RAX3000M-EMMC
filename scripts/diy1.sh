@@ -1,9 +1,6 @@
 #!/bin/bash
-
-# Add a feed source
-
+# 24.10 版 diy1.sh：在 openwrt/package/ 下拉取第三方包（workflow 在 feeds update 前执行本脚本，cwd=openwrt）
 cd package
-git clone https://github.com/kkstone/7zz-openwrt.git
 
 # sparse clone helper: $1 repo, $2 branch, $3 subdir in repo, $4 dest dir
 git_sparse_clone() {
@@ -25,4 +22,13 @@ git clone --depth 1 https://github.com/destan19/OpenAppFilter.git
 git clone --depth 1 https://github.com/sbwml/luci-app-openlist2.git openlist
 git clone --depth 1 https://github.com/sirpdboy/luci-app-taskplan.git
 git clone --depth 1 https://github.com/sbwml/luci-app-xunlei.git
-git clone --depth 1 https://github.com/anothaDev/luci-theme-vantage.git
+git clone --depth 1 https://github.com/destan19/luci-app-harbor-file.git
+
+# 猫点饭 MaoFan：按上游 README，packages/* 复制到 package/maofan/
+git clone --depth 1 https://github.com/huladabang/luci-theme-maofan.git maofan-src
+mkdir -p maofan
+cp -r maofan-src/packages/* maofan/
+rm -rf maofan-src
+
+# 注：已删除 luci-theme-vantage 拉取；7zz-openwrt 未拉取（见核查报告：旧配置无 7zz 符号选中，
+# 24.10 feeds 自带 p7zip，如编译报缺 7z 再加回 kkstone/7zz-openwrt 一行）

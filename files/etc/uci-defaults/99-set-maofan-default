@@ -1,0 +1,6 @@
+#!/bin/sh
+# 猫点饭默认主题（上游 30-luci-theme-maofan 只注册不激活，此脚本补激活）
+uci -q set luci.themes.Maofan=/luci-static/maofan
+uci -q set luci.main.mediaurlbase=/luci-static/maofan
+uci commit luci
+exit 0
