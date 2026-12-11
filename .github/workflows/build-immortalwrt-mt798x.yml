@@ -189,7 +189,7 @@ jobs:
         rm -rf *.json 
         rm -rf *.manifest 
         rm -rf packages
-        ts=$(date +"%Y%m%d-%H%M")
+        ts=$(date +"%Y%m%d-%H%M%S")
         for f in *.bin; do mv "$f" "${f%.bin}-${ts}.bin"; done
         rm -f sha256sums
         sha256sum *.bin > sha256sums
