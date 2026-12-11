@@ -1,0 +1,58 @@
+#!/bin/sh
+# 98 号：mwan3 双 WiFi 上行准备（移动 + 联通，隔房间无法拉网线）
+# 只建网络接口 + 配 mwan3，不建无线 STA、不写任何上游 SSID/密码。
+# 上游 SSID/密码用户在 LuCI 无线页面手动加入（见 README「双宽带 WiFi 上行」一节）。
+# 本脚本不碰 wireless 配置，不破坏 99 号脚本设好的「十三幺」AP。
+# 注意：mtwifi-cfg 的 apcli 中继可能把 WAN 自动指到 apcli0；
+# 若刷机后发现 wwan/wwanb 没拿到地址，优先在 LuCI 里把 STA 接口的 network
+# 改成 wwan / wwanb（见 README 步骤），不要直接改本脚本重刷。
+
+# 1. 两个上行网络接口（DHCP 拿上游地址），不存在才建
+uci -q get network.wwan >/dev/null 2>&1 || {
+    uci set network.wwan=interface
+    uci set network.wwan.proto=dhcp
+}
+uci -q get network.wwanb >/dev/null 2>&1 || {
+    uci set network.wwanb=interface
+    uci set network.wwanb.proto=dhcp
+}
+uci commit network
+
+# 2. 把两个上行接口划进 wan 防火墙 zone（开 masq 才能上外网）
+# zone 名以固件为准：先找 network 含 'wan' 的 zone，找不到则跳过不报错
+for z in $(uci -q show firewall 2>/dev/null | sed -n "s/^firewall\.\([^.=]*\)=zone$/\1/p"); do
+    case "$(uci -q get firewall.$z.network)" in
+        *wan*)
+            for n in wwan wwanb; do
+                case " $(uci -q get firewall.$z.network) " in
+                    *" $n "*) ;;
+                    *) uci add_list firewall.$z.network=$n ;;
+                esac
+            done
+            uci commit firewall
+            ;;
+    esac
+done
+
+# 3. mwan3：把默认配置里的 wan/wanb 指向 wwan/wwanb，启用 wanb
+# mwan3 包自带 /etc/config/mwan3，默认已有 balanced 策略（wan_m1_w3 + wanb_m1_w3，
+# 两条 metric 1 weight 3，即 1:1 负载均衡）和 wan_wanb 故障转移策略（wan 主 wanb 备）。
+# 注意：包自带配置里没有名为 failover 的策略，故障转移靠 wan_wanb / wanb_wan 的 metric 实现。
+[ -f /etc/config/mwan3 ] || exit 1
+uci -q set mwan3.wan.enabled=1
+uci -q set mwan3.wan.interface=wwan
+uci -q set mwan3.wanb.enabled=1
+uci -q set mwan3.wanb.interface=wwanb
+# member 的 interface 名跟随接口名改（策略名 balanced / wan_wanb 不动）
+for m in $(uci -q show mwan3 2>/dev/null | sed -n "s/^mwan3\.\([^.=]*\)=member$/\1/p"); do
+    case "$(uci -q get mwan3.$m.interface)" in
+        wan)  uci set mwan3.$m.interface=wwan ;;
+        wanb) uci set mwan3.$m.interface=wwanb ;;
+    esac
+done
+uci commit mwan3
+
+# 4. 默认规则已是 balanced，无需再写；启动 mwan3（无上游时它只会报接口离线，不报错）
+/etc/init.d/mwan3 enable 2>/dev/null || true
+/etc/init.d/mwan3 restart 2>/dev/null || true
+exit 0

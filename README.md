@@ -9,7 +9,7 @@
 `f2fsck, losetup, mkf2fs, kmod-fs-f2fs, kmod-mmc` 等
 
 添加集成软件包
-`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-theme-maofan（猫点饭）, luci-theme-argon, luci-theme-vantage`
+`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-app-mwan3, luci-theme-maofan（猫点饭）, luci-theme-argon, luci-theme-vantage`
 
 > 默认主题为猫点饭 `luci-theme-maofan`（含 luci-app-maofan / maofan-data / maofan-stun），另带 Argon（浅色模式在 Argon 设置里选）、Vantage 和 bootstrap 回退，三主题并存、默认猫点饭。
 >
@@ -40,7 +40,17 @@
 - 默认构建 eeprom 替换为 H3C NX30 Pro 提取版本（来自 [237大佬](https://www.right.com.cn/forum/?364126) 提取）以增大无线功率，**原厂 eeprom 无线信号 2.4G: 23dBm, 5G: 22dBm；替换 nx30pro_eeprom 后 2.4G: 25dBm, 5G: 24dBm**。如需恢复使用默认 eeprom 请在 Run workflow 时取消勾选 “Use nx30pro eeprom”，或在 workflow 配置文件中将 `USE_NX30PRO_EEPROM` 中 `default: true` 的 true 改为 false，重新编译刷入使用  
   > eMMC 设备读取 eeprom 方式与 nand 闪存设备不同，所以修改方式也不同。其他设备包括 CMCC RAX3000M nand 版本若希望使用高功率 eeprom 可直接改用 237 的 https://github.com/padavanonly/immortalwrt-mt798x 仓库源码编译，或参考 https://github.com/padavanonly/immortalwrt-mt798x/commit/32ccfa4af7cd8eb6193c0394a06f5d32ac49c1f7 进行修改
 
-- 默认使用 26 MHz 闪存频率，52 MHz 下闪存读写速率相较 26 MHz 下翻倍，可达到 40MB/s 以上，**但部分机器因闪存体质差异，使用 52 MHz 闪存频率固件可能会出现 I/O 报错 (`dmesg | grep error` 查看)，无法正常使用，甚至可能无法启动**，你可以在 [Releases](https://github.com/AngelaCooljx/Actions-rax3000m-emmc/releases) 处查找不同闪存频率固件。新源码 DTS 默认 52MHz，本仓库默认在编译时降为 26MHz；Run workflow 时 FREQ 选项可选 26 / 52 / both（both 为 26MHz 与 52MHz 同时并行编译两个版本）。编译产物文件名带日期时间节点（如 -20261211-0132），下载不覆盖旧文件
+- 默认使用 26 MHz 闪存频率，52 MHz 下闪存读写速率相较 26 MHz 下翻倍，可达到 40MB/s 以上，**但部分机器因闪存体质差异，使用 52 MHz 闪存频率固件可能会出现 I/O 报错 (`dmesg | grep error` 查看)，无法正常使用，甚至可能无法启动**，你可以在 [Releases](https://github.com/AngelaCooljx/Actions-rax3000m-emmc/releases) 处查找不同闪存频率固件。新源码 DTS 默认 52MHz，本仓库默认在编译时降为 26MHz；Run workflow 时 FREQ 选项可选 26 / 52 / both（both 为 26MHz 与 52MHz 同时并行编译两个版本）。编译产物文件名带日期时间节点（时分秒，如 -20261211-053145），下载不覆盖旧文件
+
+## 双宽带 WiFi 上行（mwan3）
+家里两条宽带（移动、联通），隔房间无法拉网线时用 WiFi 上行：2.4G 收一条、5G 收另一条，本机再发「十三幺」给手机。固件已集成 `luci-app-mwan3`（mwan3 2.11.16），98 号开机脚本预建了两个上行接口 `wwan`（2.4G 用）/`wwanb`（5G 用，DHCP），并把 mwan3 默认配置指向它们、启用 `wanb`；默认策略 `balanced` 为两条 1:1 负载均衡（`wan_m1_w3` + `wanb_m1_w3`），`wan_wanb` 策略为移动主、联通用备的故障转移（包自带配置里没有名为 `failover` 的策略，故障转移靠 metric 实现）。上游 SSID/密码不写进固件，需刷机后在 LuCI 里填：
+
+1. 先用有线或另一频段连路由器再操作（中继扫描会断开同频段已关联设备）；两个频段的虚拟接口不要一次同时新增，分两次做（mtwifi-cfg 已知问题，一次加两个 vif 可能死锁）。
+2. 网络 → 无线 → 2.4G 频段点「扫描」，选中移动宽带的 WiFi →「加入网络」，不要勾「替换/Replace」（勾了会删掉「十三幺」AP），接口选 `wwan`，填密码（上行是 WPA2/WPA3 混合加密时先选 WPA2-PSK，SAE 混合握手失败反复重扫会让本机 AP beacon 反复熄灭），保存应用。
+3. 同样在 5G 频段扫描加入联通宽带的 WiFi，接口选 `wwanb`，保存应用。
+4. 网络 → 多线负载均衡（mwan3）：确认 `wwan`、`wwanb` 两个接口在线，默认规则走 `balanced`；想主备切换时把默认规则改成 `wan_wanb`。
+
+> STA+AP 并存待实测：驱动层面支持已证实（padavanonly defconfig 开了 `CONFIG_MTK_APCLI_SUPPORT=y`，mtwifi-cfg 支持 apcli 中继、AP/APCLI 模式、最多 16 个 MBSSID；MT7981 同芯片多起 AP+STA 中继案例），但 padavanonly 24.10-6.6 + RAX3000M 本机实测尚未证实。已知坑：STA+AP 同频时吞吐约减半、AP 信道跟随上行、扫描期间同频设备断开。若同频 STA+AP 起不来或不稳定，fallback：STA 占一个频段、该频段不发 AP，另一个频段纯发 AP；再不行改回有线 WAN。
 
 ## 如何刷入
 参考 https://t.me/nanopi_r2s/637 刷入单分区版 GPT BL2 FIP, 再通过 custom U-Boot 刷写 sysupgrade.bin 固件
