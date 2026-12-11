@@ -21,5 +21,12 @@ sed -i "s,mirrors.vsean.net/openwrt,mirrors.sjtug.sjtu.edu.cn/immortalwrt,g" pac
 # iptables/netfilter patch）：均为 21.02/Passwall 时代补丁，新源码对应文件已是新版，
 # 强行覆盖会降级/打不上。见核查报告不确定项。
 
-# 猫点饭仪表盘存储改显示 p7（patch 源码 snapshot.uc，失败则编译报错提醒上游变更）
-python3 "$GITHUB_WORKSPACE/scripts/patch-maofan.py" package/maofan/maofan-data/root/usr/share/maofan/snapshot.uc
+# 猫点饭仪表盘存储改显示 p7 的 patch 已回退删除（2026-12-12）：
+# scripts/patch-maofan.py 注入的 ucode 正则 /^\/[A-Za-z0-9_\/-.]+$/ 中，
+# 字符组里的 "\/-." 构成从 "/"(0x2F) 到 "."(0x2E) 的倒序范围，ucode 解析
+# 整个 snapshot.uc 时即报错，rpcd 的 maofan snapshot 接口直接不可用，
+# 首页报“数据更新失败，数据接口不可用”且空白（run #6/#7 实测；无 patch 的
+# run #5 首页正常）。回退后仪表盘恢复只显示系统分区，p7 仍由 99 号脚本
+# 自动挂载到 /mnt/mmcblk0p7，在 Harbor 文件管理里可见。
+# 注意：仓库里的 scripts/patch-maofan.py 也要一并删除（push-files 删不了
+# 文件，须在 GitHub 网页上删，或 git rm 后推送），只改这里不够。

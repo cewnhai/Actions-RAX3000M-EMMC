@@ -3,19 +3,65 @@
 # （argon/vantage 的 30 号脚本首启都会抢设默认，这里覆盖回来）
 uci -q set luci.themes.Maofan=/luci-static/maofan
 uci -q set luci.main.mediaurlbase=/luci-static/maofan
-uci commit luci
 
-# WiFi 名：2.4G/5G 都叫「十三幺」，无密码保持不变
+# LuCI 会话超时：改成 24 小时（86400 秒）
+# 选项名是 sessiontime（不是 sessiontimeout），默认 3600 秒（1 小时）。
+# 后台放几分钟就提示登录超时，就是这个不活动超时 + 标签页切后台后
+# 页面停止轮询、计时器继续走导致的。
+# 0 在 rpcd 源码里代表不设失效定时器（理论上永不超时），但 rpcd 重载/
+# 冻结恢复会话时会按剩余时间恢复，0 有被立即销毁的风险，且论坛有
+# 设超大值后无法登录、只能硬重置的先例，故不用 0，用 86400（远小于
+# rpcd 约 2147483 秒的溢出上限，安全）。
+uci -q get luci.sauth.sessiontime >/dev/null 2>&1 || {
+    uci add luci internal >/dev/null
+    uci rename "luci.@internal[-1]=sauth"
+    uci set luci.sauth.sessionpath='/tmp/luci-sessions'
+}
+uci -q set luci.sauth.sessiontime=86400
+uci commit luci
+# 注意：luci.sauth.sessionlimit 这个选项在 OpenWrt 24.10 的 LuCI（dispatcher.uc）
+# 与 rpcd（session.c）里都不存在，会话数量没有任何上限，写它没有效果，
+# 故这里不设。多窗口登录本身不受限；之前“登三遍报密码错”是会话超时
+# （见上）而非窗口数上限。
+
+# WiFi 名分开：2.4G「十三幺_2.4G」，5G「十三幺_5G」，无密码保持不变
+# 只改 AP 模式接口（STA/中继接口不动，避免把上游 SSID 改掉）；
+# 按 wifi-device 的 band 字段判断频段（2g/5g），取不到时看 hwmode，
+# 再取不到按 radio0=2.4G、radio1=5G 兜底，其他 radio 不猜、跳过。
 # boot 顺序：wifi config 先生成 wireless，uci-defaults 后执行，此时改无需 wifi reload
 [ -f /etc/config/wireless ] || /sbin/wifi config
 found=0
 for s in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do
-    uci set "wireless.$s.ssid=十三幺"
+    dev=$(uci -q get "wireless.$s.device")
+    mode=$(uci -q get "wireless.$s.mode")
+    { [ "$mode" = "ap" ] || [ -z "$mode" ]; } || continue
+    [ -n "$dev" ] || continue
+    band=$(uci -q get "wireless.$dev.band")
+    if [ -z "$band" ]; then
+        case "$(uci -q get "wireless.$dev.hwmode")" in
+            11g|11ng) band=2g ;;
+            11a|11na|11ac) band=5g ;;
+        esac
+    fi
+    if [ -z "$band" ]; then
+        case "$dev" in
+            radio0) band=2g ;;
+            radio1) band=5g ;;
+        esac
+    fi
+    case "$band" in
+        2g) target='十三幺_2.4G' ;;
+        5g) target='十三幺_5G' ;;
+        *) continue ;;
+    esac
+    cur=$(uci -q get "wireless.$s.ssid")
+    [ "$cur" = "$target" ] || uci set "wireless.$s.ssid=$target"
     found=1
 done
 uci commit wireless
 
-# p7 大分区自动挂载到 /mnt/mmcblk0p7（猫点饭仪表盘存储显示它；不存在则跳过）
+# p7 大分区自动挂载到 /mnt/mmcblk0p7（Harbor 文件管理里可见；猫点饭仪表盘
+# 不再改显示它，仪表盘恢复只显示系统分区，见核查报告）
 if [ -b /dev/mmcblk0p7 ]; then
     uci -q delete fstab.p7
     uci set fstab.p7=mount
@@ -28,6 +74,6 @@ if [ -b /dev/mmcblk0p7 ]; then
     mount /dev/mmcblk0p7 /mnt/mmcblk0p7 2>/dev/null || true
 fi
 
-# wireless 没生成时保留脚本下次开机重试（主题/fstab 已设，重复执行无害）
+# wireless 没生成时保留脚本下次开机重试（主题/fstab/会话已设，重复执行无害）
 [ "$found" = "1" ] || exit 1
 exit 0
