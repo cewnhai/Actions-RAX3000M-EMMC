@@ -189,10 +189,11 @@ jobs:
         rm -rf *.json 
         rm -rf *.manifest 
         rm -rf packages
+        rm -f *bl2*.bin
         ts=$(date +"%Y%m%d-%H%M%S")
-        for f in *.bin; do mv "$f" "${f%.bin}-${ts}.bin"; done
+        for f in *.bin; do mv "$f" "${f%.bin}-${{ matrix.freq }}MHz-${ts}.bin"; done
         rm -f sha256sums
-        sha256sum *.bin > sha256sums
+        sha256sum *.bin > sha256sums-${{ matrix.freq }}MHz
         ls -l
         echo "FIRMWARE=$PWD" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
@@ -237,7 +238,7 @@ jobs:
         fi
 
         echo "- 使用闪存频率: ${max_frequency}MHz" >> release.txt
-        release_tag=$(date +"%Y.%m.%d-mt7981-cmcc_rax3000m-emmc-${wlan_luci_interface}-${eeprom_status}-${max_frequency}MHz")
+        release_tag=$(date +"%Y.%m.%d-mt7981-cmcc_rax3000m-emmc-${wlan_luci_interface}-${eeprom_status}")
         echo "release_tag=${release_tag}" >> $GITHUB_OUTPUT
         echo "status=success" >> $GITHUB_OUTPUT
 
