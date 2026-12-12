@@ -4,6 +4,13 @@
 uci -q set luci.themes.Maofan=/luci-static/maofan
 uci -q set luci.main.mediaurlbase=/luci-static/maofan
 
+# 猫点饭采集器改走 CLI 查无线，不走 ubus iwinfo：
+# mtwifi 机器上采集器周期性 ubus call iwinfo 会打崩 rpcd，
+# 会话存在 rpcd 内存里，崩一次就弹「会话已过期」强退
+# （点无线「编辑」时最明显）。真机实测设 cli 后编辑页正常打开。
+uci -q set maofan.main.wifi_query='cli'
+uci commit maofan
+
 # LuCI 会话超时：改成 24 小时（86400 秒）
 # 选项名是 sessiontime（不是 sessiontimeout），默认 3600 秒（1 小时）。
 # 后台放几分钟就提示登录超时，就是这个不活动超时 + 标签页切后台后

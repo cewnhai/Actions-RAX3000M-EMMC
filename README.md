@@ -73,7 +73,7 @@
 - **首页「数据更新失败，数据接口不可用」（run #6/#7）**：根因是 `scripts/patch-maofan.py` 往猫点饭 `snapshot.uc` 里注入的 ucode 正则 `/^\/[A-Za-z0-9_\/-.]+$/` 写错了——字符组里的 `\/-.` 是从 `/`（0x2F）到 `.`（0x2E）的倒序范围，ucode 解析整个文件时即报错，rpcd 的 maofan snapshot 接口直接不可用，首页空白、其他 LuCI 页面正常；无 patch 的 run #5 首页正常，时间点也对得上。本轮已彻底回退该 patch（`diy.sh` 里删掉调用，`scripts/patch-maofan.py` 也要从仓库删除），仪表盘恢复只显示系统分区，p7 仍自动挂载、在 Harbor 文件管理里可见。不要再用“改 snapshot.uc 显示 p7”的方案，除非先在真机上验证正则与接口返回。
 - **LuCI 后台放几分钟就提示登录超时**：默认会话不活动超时只有 3600 秒（`luci.sauth.sessiontime`，注意选项名是 sessiontime 不是 sessiontimeout），标签页切后台后页面停止轮询、计时就一直走。本轮 99 号脚本把它改成 86400 秒（24 小时）。验证：SSH 执行 `uci get luci.sauth.sessiontime` 应为 `86400`；登录后把标签页放后台，24 小时内不应再掉登录；`ubus call session list` 可看会话剩余时间。0 在 rpcd 源码里代表不设失效定时器，但 rpcd 重载/冻结恢复会话时有被立即销毁的风险，且论坛有设超大值后无法登录、只能硬重置的先例，故不用 0。
 - **多窗口登录不限**：`luci.sauth.sessionlimit` 这个选项在 OpenWrt 24.10 的 LuCI（dispatcher.uc）与 rpcd（session.c）里都不存在，会话数量没有任何上限，之前“登三遍报密码错”是上面那条会话超时（叠加 2.4G/5G 同名漫游）造成的，不是窗口数上限。
-- **5G WiFi 点「编辑」就崩掉/退出登录（原因未定论，需按下面排查）**：点「编辑」本身不会重启无线，只有保存应用才会，所以如果一点编辑就掉线，(c) 用 5G 操作导致断连这条解释不上——先按下面三步定位：① 改用网线连路由器复现，能复现则排除 (c)；② SSH 执行 `uci set luci.main.mediaurlbase=/luci-static/argon && uci commit luci` 切到 Argon 主题再点编辑，能正常则指向猫点饭主题 (a)；③ 复现时 SSH 里 `logread -f` + 浏览器开发者工具看控制台报错，若 Argon 下也崩，则指向 mtwifi-cfg 无线编辑页与 24.10 LuCI 的兼容问题 (b)。在定论之前不要改无线相关包。无论如何，**改 5G 设置请连网线或 2.4G 操作**，不要连着 5G 改 5G；急用时也可在 TTYD 终端（系统 → TTYD 终端）里用 `uci set wireless.<接口>.ssid=...; uci commit wireless; wifi reload` 直接改。
+- **点无线「编辑」弹「会话已过期」强退（已修复）**：根因是猫点饭采集器周期性用 ubus 查 iwinfo，在 mtwifi 机器上打崩 rpcd，会话存在 rpcd 内存里，崩一次就强退（`pidof rpcd` 进程号涨到上万即是证据）。修复：99 号脚本默认 `uci set maofan.main.wifi_query='cli'`，采集器改走 CLI 查无线；真机实测设 cli 后 5G 编辑页可正常打开。Release 里不再附带 mt7981/mt7986/mt7988 的 bl2 引导文件（救砖才用，日常刷机只下 squashfs-sysupgrade）。
 - **管理员密码问题用户已确认是自己设置错误**，本轮未改密码相关逻辑。
 
 ## 注意事项
