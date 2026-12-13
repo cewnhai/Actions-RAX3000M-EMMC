@@ -30,3 +30,18 @@ sed -i "s,mirrors.vsean.net/openwrt,mirrors.sjtug.sjtu.edu.cn/immortalwrt,g" pac
 # 自动挂载到 /mnt/mmcblk0p7，在 Harbor 文件管理里可见。
 # 注意：仓库里的 scripts/patch-maofan.py 也要一并删除（push-files 删不了
 # 文件，须在 GitHub 网页上删，或 git rm 后推送），只改这里不够。
+
+# sysupgrade tar 目录名对齐 board_name(cmcc,rax3000m-emmc)，否则 LuCI 校验
+# 找不到 sysupgrade-cmcc_rax3000m-emmc/CONTROL，每次报 invalid sysupgrade
+# file 只能强制更新（2026-12-13 源码核实；SUPPORTED_DEVICES 上游本就有）
+sed -i '/SUPPORTED_DEVICES += cmcc,rax3000m-emmc/a\  BOARD_NAME := cmcc_rax3000m-emmc' target/linux/mediatek/image/filogic.mk
+grep -q 'BOARD_NAME := cmcc_rax3000m-emmc' target/linux/mediatek/image/filogic.mk || { echo "BOARD_NAME insert failed"; exit 1; }
+
+# iwinfo_mtk.c UCI 字符串 use-after-free：mtk_dev2phy 返回已释放的 phy 指针，
+# hwmodelist/htmodelist free 后再 strcmp，间歇打崩 rpcd（点无线编辑强退）。
+# 移植 SuperKali immortalwrt-mt798x-rebase 57a5ed5 + dea037c（scan 越界）。
+# 上游若已修（旧签名消失）则跳过；旧签名在但补丁打不上就报错停编译。
+if grep -q 'static const char \*mtk_dev2phy' package/network/utils/iwinfo/src/iwinfo_mtk.c; then
+    patch -p1 < "$GITHUB_WORKSPACE/patches/iwinfo-mtk-uaf.patch" || { echo "iwinfo UAF patch failed"; exit 1; }
+    patch -p1 < "$GITHUB_WORKSPACE/patches/iwinfo-mtk-scan.patch" || { echo "iwinfo scan patch failed"; exit 1; }
+fi
