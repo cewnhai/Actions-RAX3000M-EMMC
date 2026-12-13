@@ -237,7 +237,11 @@ jobs:
           max_frequency="26"
         fi
 
-        echo "- 使用闪存频率: ${max_frequency}MHz" >> release.txt
+        if [ "$FREQ" = "both" ]; then
+          echo "- 使用闪存频率: 26MHz 与 52MHz 双版本，文件名后缀区分" >> release.txt
+        else
+          echo "- 使用闪存频率: ${max_frequency}MHz" >> release.txt
+        fi
         release_tag=$(date +"%Y.%m.%d-mt7981-cmcc_rax3000m-emmc-${wlan_luci_interface}-${eeprom_status}")
         echo "release_tag=${release_tag}" >> $GITHUB_OUTPUT
         echo "status=success" >> $GITHUB_OUTPUT
