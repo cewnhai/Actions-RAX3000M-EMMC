@@ -9,7 +9,12 @@ uci -q set luci.main.mediaurlbase=/luci-static/maofan
 # 会话存在 rpcd 内存里，崩一次就弹「会话已过期」强退
 # （点无线「编辑」时最明显）。真机实测设 cli 后编辑页正常打开。
 uci -q set maofan.main.wifi_query='cli'
+# cli 未完全覆盖采集器打 rpcd 的路径（真机实测设 cli 后 pid 仍涨到上万、
+# 编辑仍强退，停采集器后 pid 稳定、编辑多次正常），故默认关采集器。
+# 代价：仪表盘历史曲线/单设备速率无数据，实时显示正常。
+uci -q set maofan.main.collector='0'
 uci commit maofan
+sh /etc/init.d/maofan-collector stop 2>/dev/null || true
 
 # LuCI 会话超时：改成 24 小时（86400 秒）
 # 选项名是 sessiontime（不是 sessiontimeout），默认 3600 秒（1 小时）。
@@ -31,7 +36,7 @@ uci commit luci
 # 故这里不设。多窗口登录本身不受限；之前“登三遍报密码错”是会话超时
 # （见上）而非窗口数上限。
 
-# WiFi 名分开：2.4G「十三幺_2.4G」，5G「十三幺_5G」，无密码保持不变
+# WiFi 名双频同名「十三幺」，无密码保持不变
 # 只改 AP 模式接口（STA/中继接口不动，避免把上游 SSID 改掉）；
 # 按 wifi-device 的 band 字段判断频段（2g/5g），取不到时看 hwmode，
 # 再取不到按 radio0=2.4G、radio1=5G 兜底，其他 radio 不猜、跳过。
@@ -57,8 +62,8 @@ for s in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wi
         esac
     fi
     case "$band" in
-        2g) target='十三幺_2.4G' ;;
-        5g) target='十三幺_5G' ;;
+        2g) target='十三幺' ;;
+        5g) target='十三幺' ;;
         *) continue ;;
     esac
     cur=$(uci -q get "wireless.$s.ssid")
