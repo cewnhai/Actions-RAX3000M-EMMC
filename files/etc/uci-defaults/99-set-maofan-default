@@ -41,6 +41,8 @@ uci commit luci
 # 按 wifi-device 的 band 字段判断频段（2g/5g），取不到时看 hwmode，
 # 再取不到按 radio0=2.4G、radio1=5G 兜底，其他 radio 不猜、跳过。
 # boot 顺序：wifi config 先生成 wireless，uci-defaults 后执行，此时改无需 wifi reload
+# uci-defaults re-run after keep-settings sysupgrade too: only rename
+# a fresh/stock SSID; a name the user set must survive upgrades.
 [ -f /etc/config/wireless ] || /sbin/wifi config
 found=0
 for s in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do
@@ -67,7 +69,11 @@ for s in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wi
         *) continue ;;
     esac
     cur=$(uci -q get "wireless.$s.ssid")
-    [ "$cur" = "$target" ] || uci set "wireless.$s.ssid=$target"
+    case "$cur" in
+        ''|OpenWrt*|ImmortalWrt*|LEDE*)
+            [ "$cur" = "$target" ] || uci set "wireless.$s.ssid=$target"
+            ;;
+    esac
     found=1
 done
 uci commit wireless
