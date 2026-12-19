@@ -9,7 +9,7 @@
 `f2fsck, losetup, mkf2fs, kmod-fs-f2fs, kmod-mmc` 等
 
 添加集成软件包
-`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd（免密，打开直接进 root 终端，勿把 7681 映射公网）, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-app-mwan3, luci-theme-maofan（猫点饭）, luci-theme-argon, luci-theme-vantage`
+`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd（免密，打开直接进 root 终端，勿把 7681 映射公网）, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-app-mwan3, luci-theme-maofan（猫点饭）, luci-theme-argon, luci-theme-vantage、luci-theme-material、luci-theme-design（老 Lua 模板，24.10 可能显示异常）`
 
 > 默认主题为猫点饭 `luci-theme-maofan`（含 luci-app-maofan / maofan-data / maofan-stun），另带 Argon（浅色模式在 Argon 设置里选）、Vantage 和 bootstrap 回退，三主题并存、默认猫点饭。
 >

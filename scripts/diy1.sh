@@ -37,3 +37,6 @@ rm -rf vantage-src
 
 # 注：7zz-openwrt 未拉取（见核查报告：旧配置无 7zz 符号选中，
 # 24.10 feeds 自带 p7zip，如编译报缺 7z 再加回 kkstone/7zz-openwrt 一行）
+
+# Design 主题（0x676e67，老 Lua 模板，24.10 可能显示异常，默认不启用）
+git clone --depth 1 https://github.com/0x676e67/luci-theme-design.git luci-theme-design
