@@ -86,6 +86,11 @@ if [ -b /dev/mmcblk0p7 ]; then
     mount /dev/mmcblk0p7 /mnt/mmcblk0p7 2>/dev/null || true
 fi
 
+# TTYD 免密：打开直接进 root 终端（局域网内谁打开谁是 root，勿映射公网）
+uci -q set ttyd.@ttyd[0].command='/bin/login -f root'
+uci commit ttyd
+/etc/init.d/ttyd restart 2>/dev/null || true
+
 # wireless 没生成时保留脚本下次开机重试（主题/fstab/会话已设，重复执行无害）
 [ "$found" = "1" ] || exit 1
 exit 0
