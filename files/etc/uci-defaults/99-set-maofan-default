@@ -97,6 +97,12 @@ uci -q set ttyd.@ttyd[0].command='/bin/login -f root'
 uci commit ttyd
 /etc/init.d/ttyd restart 2>/dev/null || true
 
+# Shadowsocks 服务端（QQ 农场出口，手动装的 ssserver+wxss）进保留清单，
+# 保留配置升级不丢；文件不存在时清单无害
+for f in /usr/bin/ssserver /etc/init.d/wxss /etc/rc.d/S99wxss; do
+    grep -qx "$f" /etc/sysupgrade.conf 2>/dev/null || echo "$f" >> /etc/sysupgrade.conf
+done
+
 # wireless 没生成时保留脚本下次开机重试（主题/fstab/会话已设，重复执行无害）
 [ "$found" = "1" ] || exit 1
 
