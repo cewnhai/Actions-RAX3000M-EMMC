@@ -119,6 +119,7 @@ jobs:
 
     - name: 导入补丁和配置
       run: |
+        mv files/etc/uci-defaults/99-set-maofan-default files/etc/uci-defaults/99-set-maofan-default-$(date +%Y%m%d%H%M%S)
         [ -e files ] && mkdir -p openwrt/files && cp -r files/. openwrt/files/
         cat configs/rax3000m-emmc_mtksdk.config >> openwrt/.config
 
