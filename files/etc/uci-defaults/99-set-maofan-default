@@ -99,4 +99,12 @@ uci commit ttyd
 
 # wireless 没生成时保留脚本下次开机重试（主题/fstab/会话已设，重复执行无害）
 [ "$found" = "1" ] || exit 1
+
+# Preserve OpenClash/OpenList data across keep-settings sysupgrade:
+# their packages register no conffiles for these dirs, so sysupgrade
+# would drop nodes/subscriptions and mounts without these entries.
+for p in /etc/openclash/config/ /etc/openclash/custom/ /etc/openclash/rule_provider/ /etc/openclash/proxy_provider/ /etc/openlist2/ /etc/ddnsto/ /etc/ssrplus/; do
+    grep -qx "$p" /etc/sysupgrade.conf 2>/dev/null || echo "$p" >> /etc/sysupgrade.conf
+done
+
 exit 0
