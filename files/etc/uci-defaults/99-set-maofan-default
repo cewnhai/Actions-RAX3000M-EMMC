@@ -93,6 +93,7 @@ if [ -b /dev/mmcblk0p7 ]; then
 fi
 
 # TTYD 免密：打开直接进 root 终端（局域网内谁打开谁是 root，勿映射公网）
+uci -q get ttyd.@ttyd[0] >/dev/null 2>&1 || uci add ttyd ttyd >/dev/null
 uci -q set ttyd.@ttyd[0].command='/bin/login -f root'
 uci commit ttyd
 /etc/init.d/ttyd restart 2>/dev/null || true
