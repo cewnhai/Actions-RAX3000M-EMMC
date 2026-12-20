@@ -104,6 +104,24 @@ for f in /usr/bin/ssserver /etc/init.d/wxss /etc/rc.d/S99wxss /usr/bin/cloudflar
     grep -qx "$f" /etc/sysupgrade.conf 2>/dev/null || echo "$f" >> /etc/sysupgrade.conf
 done
 
+# QQ 农场出口文件自动备份/恢复到 p7 大分区：不保留配置刷机也能找回
+# （ssserver/cloudflared 本体、自启脚本、wxcf token；p7 刷机不动）
+if [ -b /dev/mmcblk0p7 ]; then
+    mkdir -p /mnt/mmcblk0p7
+    mount /dev/mmcblk0p7 /mnt/mmcblk0p7 2>/dev/null || true
+    B=/mnt/mmcblk0p7/wx-backup
+    if [ -d "$B" ]; then
+        for f in /usr/bin/ssserver /usr/bin/cloudflared /etc/init.d/wxss /etc/init.d/wxcf /etc/wxcf.token; do
+            [ -e "$f" ] || { [ -e "$B$f" ] && mkdir -p "$(dirname "$f")" && cp -a "$B$f" "$f"; }
+        done
+        [ -e /etc/init.d/wxss ] && chmod +x /etc/init.d/wxss && /etc/init.d/wxss enable 2>/dev/null
+        [ -e /etc/init.d/wxcf ] && chmod +x /etc/init.d/wxcf && /etc/init.d/wxcf enable 2>/dev/null
+    fi
+    for f in /usr/bin/ssserver /usr/bin/cloudflared /etc/init.d/wxss /etc/init.d/wxcf /etc/wxcf.token; do
+        if [ -e "$f" ]; then mkdir -p "$B$(dirname "$f")" && cp -a "$f" "$B$f"; fi
+    done
+fi
+
 # wireless 没生成时保留脚本下次开机重试（主题/fstab/会话已设，重复执行无害）
 [ "$found" = "1" ] || exit 1
 
