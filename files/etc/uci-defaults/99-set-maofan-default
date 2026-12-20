@@ -98,9 +98,9 @@ uci -q set ttyd.@ttyd[0].command='/bin/login -f root'
 uci commit ttyd
 /etc/init.d/ttyd restart 2>/dev/null || true
 
-# Shadowsocks 服务端（QQ 农场出口，手动装的 ssserver+wxss）进保留清单，
+# Shadowsocks 服务端+Cloudflare 隧道（QQ 农场出口，手动装的 ssserver/wxss/cloudflared/wxcf）进保留清单，
 # 保留配置升级不丢；文件不存在时清单无害
-for f in /usr/bin/ssserver /etc/init.d/wxss /etc/rc.d/S99wxss; do
+for f in /usr/bin/ssserver /etc/init.d/wxss /etc/rc.d/S99wxss /usr/bin/cloudflared /etc/init.d/wxcf /etc/rc.d/S99wxcf /etc/wxcf.token; do
     grep -qx "$f" /etc/sysupgrade.conf 2>/dev/null || echo "$f" >> /etc/sysupgrade.conf
 done
 
