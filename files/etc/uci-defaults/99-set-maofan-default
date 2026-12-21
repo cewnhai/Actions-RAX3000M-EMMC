@@ -4,11 +4,14 @@
 uci -q set luci.themes.Maofan=/luci-static/maofan
 uci -q set luci.main.mediaurlbase=/luci-static/maofan
 
-# 猫点饭采集器改走 CLI 查无线，不走 ubus iwinfo：
+# 猫点饭仪表盘走 ubus 查无线（auto）：cli 模式解析不了 mtwifi 的
+# iwinfo 输出，关联名单为空、客户端全被误判有线（2026-12-21 真机实测）；
+# iwinfo UAF 补丁后 ubus 查询不再打崩 rpcd（同日实测 pid 稳定、编辑不强退）。
+# 历史：曾改走 CLI 查无线，不走 ubus iwinfo：
 # mtwifi 机器上采集器周期性 ubus call iwinfo 会打崩 rpcd，
 # 会话存在 rpcd 内存里，崩一次就弹「会话已过期」强退
 # （点无线「编辑」时最明显）。真机实测设 cli 后编辑页正常打开。
-uci -q set maofan.main.wifi_query='cli'
+uci -q set maofan.main.wifi_query='auto'
 # cli 未完全覆盖采集器打 rpcd 的路径（真机实测设 cli 后 pid 仍涨到上万、
 # 编辑仍强退，停采集器后 pid 稳定、编辑多次正常），故默认关采集器。
 # 代价：仪表盘历史曲线/单设备速率无数据，实时显示正常。
