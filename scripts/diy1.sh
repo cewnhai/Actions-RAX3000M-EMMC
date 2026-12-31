@@ -1,5 +1,7 @@
 #!/bin/bash
 # 24.10 版 diy1.sh：在 openwrt/package/ 下拉取第三方包（workflow 在 feeds update 前执行本脚本，cwd=openwrt）
+# set -e：任一 clone/cp 失败立即停编译，不再静默缺插件出包（审计 2026-12-31）
+set -e
 cd package
 
 # sparse clone helper: $1 repo, $2 branch, $3 subdir in repo, $4 dest dir

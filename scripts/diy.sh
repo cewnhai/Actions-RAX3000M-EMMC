@@ -1,16 +1,22 @@
 #!/bin/bash
 # 24.10 版 diy.sh（feeds install 后、cwd=openwrt 执行）
+# set -e + 关键 sed 后 grep 断言：上游改了默认值导致匹配不到时
+# 编译直接失败报错，而不是静默出一个 LAN/密码/源不对的固件（审计 2026-12-31）
+set -e
 
 # 默认 LAN 192.168.5.1
 # 注意：新源码 config_generate 默认已是 192.168.6.1（padavanonly 改的），不再是 192.168.1.1，
 # 旧 sed 's/192.168.1.1/.../' 在新源码匹配不到，必须改下面这行
 sed -i 's/192.168.6.1/192.168.5.1/g' package/base-files/files/bin/config_generate
+grep -q '192.168.5.1' package/base-files/files/bin/config_generate || { echo "LAN IP sed failed: config_generate has no 192.168.5.1"; exit 1; }
 
 # root 空密码：新源码 etc/shadow 已是 root:::（空），此行保留作保险，路径不变
 sed -i 's/^root:[^:]*:/root::/' package/base-files/files/etc/shadow
+grep -q '^root::' package/base-files/files/etc/shadow || { echo "root empty-password sed failed"; exit 1; }
 
 # 默认源上海交大：路径不变，新源码 99-default-settings-chinese 仍含 mirrors.vsean.net/openwrt
 sed -i "s,mirrors.vsean.net/openwrt,mirrors.sjtug.sjtu.edu.cn/immortalwrt,g" package/emortal/default-settings/files/99-default-settings-chinese
+grep -q 'mirrors.sjtug.sjtu.edu.cn/immortalwrt' package/emortal/default-settings/files/99-default-settings-chinese || { echo "mirror sed failed"; exit 1; }
 
 # 猫点饭设为默认主题：上游自带 30-luci-theme-maofan 只注册 luci.themes.Maofan、不设默认，
 # 故自加 uci-defaults（编号 99 保证在 30 之后执行）。workflow 的「导入补丁和配置」步会
@@ -34,7 +40,9 @@ sed -i "s,mirrors.vsean.net/openwrt,mirrors.sjtug.sjtu.edu.cn/immortalwrt,g" pac
 # sysupgrade tar 目录名对齐 board_name(cmcc,rax3000m-emmc)，否则 LuCI 校验
 # 找不到 sysupgrade-cmcc_rax3000m-emmc/CONTROL，每次报 invalid sysupgrade
 # file 只能强制更新（2026-12-13 源码核实；SUPPORTED_DEVICES 上游本就有）
-sed -i '/SUPPORTED_DEVICES += cmcc,rax3000m-emmc/a\  BOARD_NAME := cmcc_rax3000m-emmc' target/linux/mediatek/image/filogic.mk
+# 先查后插：上游将来自己加了 BOARD_NAME 时不重复插入（make 后定义覆盖前定义）
+grep -q 'BOARD_NAME := cmcc_rax3000m-emmc' target/linux/mediatek/image/filogic.mk || \
+    sed -i '/SUPPORTED_DEVICES += cmcc,rax3000m-emmc/a\  BOARD_NAME := cmcc_rax3000m-emmc' target/linux/mediatek/image/filogic.mk
 grep -q 'BOARD_NAME := cmcc_rax3000m-emmc' target/linux/mediatek/image/filogic.mk || { echo "BOARD_NAME insert failed"; exit 1; }
 
 # iwinfo_mtk.c UCI 字符串 use-after-free：mtk_dev2phy 返回已释放的 phy 指针，

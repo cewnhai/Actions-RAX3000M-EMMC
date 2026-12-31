@@ -1,8 +1,16 @@
 #!/bin/sh
-# 99 号：排在各主题 30 号注册脚本之后，强制猫点饭为默认主题
-# （argon/vantage 的 30 号脚本首启都会抢设默认，这里覆盖回来）
+# 99 号脚本每次保留配置升级都会重跑（workflow 改名绕过删除标记），
+# 故各项默认只在首次/未设置/仍是出厂值时才设，用户手动改过的值不覆盖。
+# 首次标记存 luci.main.rax_defaults_applied（随 /etc/config 保留）：
+# 无标记=全新刷机或旧固件首次升级，此时套用全部默认并打标记；
+# 有标记=之后升级，只补未设置的项。保留清单与 wx-backup 不受标记影响、每次执行。
+applied=$(uci -q get luci.main.rax_defaults_applied)
+
+# 猫点饭为默认主题：排在各主题 30 号注册脚本之后
+# （argon/vantage 的 30 号脚本首启都会抢设默认，首次这里覆盖回来；
+# 之后用户换了主题，升级不再抢回）
 uci -q set luci.themes.Maofan=/luci-static/maofan
-uci -q set luci.main.mediaurlbase=/luci-static/maofan
+[ "$applied" = "1" ] || uci -q set luci.main.mediaurlbase=/luci-static/maofan
 
 # 猫点饭仪表盘走 ubus 查无线（auto）：cli 模式解析不了 mtwifi 的
 # iwinfo 输出，关联名单为空、客户端全被误判有线（2026-12-21 真机实测）；
@@ -11,13 +19,15 @@ uci -q set luci.main.mediaurlbase=/luci-static/maofan
 # mtwifi 机器上采集器周期性 ubus call iwinfo 会打崩 rpcd，
 # 会话存在 rpcd 内存里，崩一次就弹「会话已过期」强退
 # （点无线「编辑」时最明显）。真机实测设 cli 后编辑页正常打开。
-uci -q set maofan.main.wifi_query='auto'
+[ -n "$(uci -q get maofan.main.wifi_query)" ] || uci -q set maofan.main.wifi_query='auto'
 # cli 未完全覆盖采集器打 rpcd 的路径（真机实测设 cli 后 pid 仍涨到上万、
 # 编辑仍强退，停采集器后 pid 稳定、编辑多次正常），故默认关采集器。
 # 代价：仪表盘历史曲线/单设备速率无数据，实时显示正常。
-uci -q set maofan.main.collector='0'
+# collector 出厂默认 1、与用户手动开回无法区分，故靠首次标记：
+# 首次强制关，之后用户开回 1 升级不再关掉
+[ "$applied" = "1" ] || uci -q set maofan.main.collector='0'
 uci commit maofan
-sh /etc/init.d/maofan-collector stop 2>/dev/null || true
+[ "$(uci -q get maofan.main.collector)" = "0" ] && sh /etc/init.d/maofan-collector stop 2>/dev/null || true
 
 # LuCI 会话超时：改成 24 小时（86400 秒）
 # 选项名是 sessiontime（不是 sessiontimeout），默认 3600 秒（1 小时）。
@@ -32,7 +42,11 @@ uci -q get luci.sauth.sessiontime >/dev/null 2>&1 || {
     uci rename "luci.@internal[-1]=sauth"
     uci set luci.sauth.sessionpath='/tmp/luci-sessions'
 }
-uci -q set luci.sauth.sessiontime=86400
+cur_sessiontime=$(uci -q get luci.sauth.sessiontime)
+case "$cur_sessiontime" in
+    ''|3600) uci -q set luci.sauth.sessiontime=86400 ;;
+esac
+uci -q set luci.main.rax_defaults_applied=1
 uci commit luci
 # 注意：luci.sauth.sessionlimit 这个选项在 OpenWrt 24.10 的 LuCI（dispatcher.uc）
 # 与 rpcd（session.c）里都不存在，会话数量没有任何上限，写它没有效果，
@@ -84,22 +98,29 @@ uci commit wireless
 # p7 大分区自动挂载到 /mnt/mmcblk0p7（Harbor 文件管理里可见；猫点饭仪表盘
 # 不再改显示它，仪表盘恢复只显示系统分区，见核查报告）
 if [ -b /dev/mmcblk0p7 ]; then
-    uci -q delete fstab.p7
-    uci set fstab.p7=mount
-    uci set fstab.p7.device=/dev/mmcblk0p7
-    uci set fstab.p7.target=/mnt/mmcblk0p7
-    uci set fstab.p7.fstype=ext4
-    uci set fstab.p7.enabled=1
-    uci commit fstab
+    # 已有 fstab.p7（用户改过挂载选项）不删不重建；首次且无此段才建。
+    # 有首次标记又无此段 = 用户删掉了，尊重删除、不重建
+    if ! uci -q get fstab.p7 >/dev/null 2>&1 && [ "$applied" != "1" ]; then
+        uci set fstab.p7=mount
+        uci set fstab.p7.device=/dev/mmcblk0p7
+        uci set fstab.p7.target=/mnt/mmcblk0p7
+        uci set fstab.p7.fstype=ext4
+        uci set fstab.p7.enabled=1
+        uci commit fstab
+    fi
     mkdir -p /mnt/mmcblk0p7
     mount /dev/mmcblk0p7 /mnt/mmcblk0p7 2>/dev/null || true
 fi
 
 # TTYD 免密：打开直接进 root 终端（局域网内谁打开谁是 root，勿映射公网）
+# 出厂命令与用户改回要密码无法区分，靠首次标记：首次设免密，
+# 之后用户改回要密码，升级不再改回免密、也不重启 ttyd
 uci -q get ttyd.@ttyd[0] >/dev/null 2>&1 || uci add ttyd ttyd >/dev/null
-uci -q set ttyd.@ttyd[0].command='/bin/login -f root'
-uci commit ttyd
-/etc/init.d/ttyd restart 2>/dev/null || true
+if [ "$applied" != "1" ]; then
+    uci -q set ttyd.@ttyd[0].command='/bin/login -f root'
+    uci commit ttyd
+    /etc/init.d/ttyd restart 2>/dev/null || true
+fi
 
 # Shadowsocks 服务端+Cloudflare 隧道（QQ 农场出口，手动装的 ssserver/wxss/cloudflared/wxcf）进保留清单，
 # 保留配置升级不丢；文件不存在时清单无害
@@ -125,14 +146,16 @@ if [ -b /dev/mmcblk0p7 ]; then
     done
 fi
 
-# wireless 没生成时保留脚本下次开机重试（主题/fstab/会话已设，重复执行无害）
-[ "$found" = "1" ] || exit 1
-
 # Preserve OpenClash/OpenList data across keep-settings sysupgrade:
 # their packages register no conffiles for these dirs, so sysupgrade
 # would drop nodes/subscriptions and mounts without these entries.
+# 必须在下面 exit 1 之前：wireless 没生成的那次开机也要先写清单，
+# 否则用户在重试成功前刷机，这几项数据就丢（审计 2026-12-31）
 for p in /etc/openclash/config/ /etc/openclash/custom/ /etc/openclash/rule_provider/ /etc/openclash/proxy_provider/ /etc/openlist2/ /etc/ddnsto/ /etc/ssrplus/ /etc/passwd /etc/shadow; do
     grep -qx "$p" /etc/sysupgrade.conf 2>/dev/null || echo "$p" >> /etc/sysupgrade.conf
 done
+
+# wireless 没生成时保留脚本下次开机重试（主题/fstab/会话已设，重复执行无害）
+[ "$found" = "1" ] || exit 1
 
 exit 0
