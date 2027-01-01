@@ -96,7 +96,7 @@ jobs:
       uses: klever1988/cachewrtbuild@main
       with:
         ccache: 'true'
-        mixkey: 'openwrt2410-cortexa53-${{ matrix.freq }}mhz'
+        mixkey: 'openwrt2410-cortexa53-ccache-${{ matrix.freq }}mhz'
         prefix: ${{ github.workspace }}/openwrt
 
     - name: 更新 & 安装 feeds & 执行脚本
