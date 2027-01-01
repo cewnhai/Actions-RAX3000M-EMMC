@@ -64,6 +64,40 @@ if [ "$applied" != "1" ]; then
     /etc/init.d/irqbalance start 2>/dev/null || true
 fi
 
+# OpenClash TUN 模式默认（2027-01-01 用户要求）：en_mode 加 -tun 后缀，
+# 保留原 DNS 维度（fake-ip->fake-ip-tun、redir-host->redir-host-tun，
+# mix->tun、未设置->fake-ip-tun），不改订阅/规则，苹果 DIRECT 规则照常。
+# kmod-tun 固件已含。独立标记 rax_tun_applied：只套用一次，
+# 之后用户在 LuCI 改回其他模式，升级不再强切
+if [ "$(uci -q get luci.main.rax_tun_applied)" != "1" ]; then
+    if uci -q get openclash.config >/dev/null 2>&1; then
+        case "$(uci -q get openclash.config.en_mode)" in
+            fake-ip) uci -q set openclash.config.en_mode='fake-ip-tun' ;;
+            redir-host) uci -q set openclash.config.en_mode='redir-host-tun' ;;
+            fake-ip-mix) uci -q set openclash.config.en_mode='fake-ip-tun' ;;
+            redir-host-mix) uci -q set openclash.config.en_mode='redir-host-tun' ;;
+            '' ) uci -q set openclash.config.en_mode='fake-ip-tun' ;;
+        esac
+        uci commit openclash
+    fi
+    uci -q set luci.main.rax_tun_applied=1
+fi
+
+# CPU 调速锁 performance（2027-01-01 用户要求）：MT7981 无 DVFS/cpufreq，
+# 频率由 BL2 固定 1.3GHz、全速运行，scaling_governor 节点通常不存在；
+# 这里做存在性守卫的写入（有节点才写），并把同一行写入 rc.local
+# 保证每次开机生效。独立标记只写一次，用户删掉 rc.local 那行后
+# 升级不重加（关闭方法见 README）
+if [ "$(uci -q get luci.main.rax_governor_applied)" != "1" ]; then
+    for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do
+        [ -w "$g" ] && echo performance > "$g" 2>/dev/null
+    done
+    if [ -f /etc/rc.local ] && ! grep -q 'scaling_governor' /etc/rc.local; then
+        sed -i '/^exit 0/i for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do [ -w "$g" ] \&\& echo performance > "$g"; done' /etc/rc.local
+    fi
+    uci -q set luci.main.rax_governor_applied=1
+fi
+
 uci -q set luci.main.rax_defaults_applied=1
 uci commit luci
 # 注意：luci.sauth.sessionlimit 这个选项在 OpenWrt 24.10 的 LuCI（dispatcher.uc）
@@ -111,6 +145,28 @@ for s in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wi
     esac
     found=1
 done
+
+# 固定频宽（2027-01-01 用户要求）：5G 80MHz（HE80）、2.4G 20MHz（HE20）。
+# 信道不固定：双 STA 上行同射频 AP 信道跟随上游，强行固定信道会断上行，
+# 故 channel 保持原样（auto/跟随）。独立标记 rax_bw_applied 只套用一次，
+# 之后用户改频宽升级不覆盖
+if [ "$(uci -q get luci.main.rax_bw_applied)" != "1" ]; then
+    for d in $(uci -q show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
+        band=$(uci -q get "wireless.$d.band")
+        if [ -z "$band" ]; then
+            case "$d" in
+                radio0|*1_1) band=2g ;;
+                radio1|*1_2) band=5g ;;
+            esac
+        fi
+        case "$band" in
+            2g) uci -q set "wireless.$d.htmode=HE20" ;;
+            5g) uci -q set "wireless.$d.htmode=HE80" ;;
+        esac
+    done
+    uci -q set luci.main.rax_bw_applied=1
+    uci commit luci
+fi
 uci commit wireless
 
 # p7 大分区自动挂载到 /mnt/mmcblk0p7（Harbor 文件管理里可见；猫点饭仪表盘

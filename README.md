@@ -18,6 +18,8 @@
 > 终端插件 `luci-app-ttyd` 已集成，菜单在 系统 → TTYD 终端，可在网页里直接开 SSH 终端。
 > 分流与中断均衡默认开启：packet steering（`network.globals.packet_steering=1`，收包软中断双核分发）+ irqbalance（硬件中断双核均衡，LuCI 服务 → irqbalance 可看/关）。MT7981 双核 A53 + mtwifi/warp 硬件卸载下不冲突：卸载的流走硬件转发不经 CPU，steering 只分发未卸载流的收包处理，同机型 RAX3000M 固件有并开先例；效果待真机验证，关掉在 LuCI 网络 → 接口 → 全局网络选项（分流）与服务 → irqbalance，关后保留配置升级不会强开。
 >
+> 性能默认（2027-01-01 加入，各带独立标记、只套用一次，之后用户改动升级不覆盖）：OpenClash 运行模式默认 TUN（`en_mode` 加 `-tun` 后缀，保留原 fake-ip/redir-host 的 DNS 维度，`kmod-tun` 固件已含，订阅与苹果 DIRECT 等自定义规则不受影响；改回在 LuCI 服务 → OpenClash → 模式设置）；CPU 调速写 `performance`（MT7981 无 DVFS/cpufreq、频率由 BL2 固定 1.3GHz 全速运行，`scaling_governor` 节点通常不存在，脚本做存在性守卫并写入 `/etc/rc.local` 每次开机执行，关闭即删 rc.local 里含 `scaling_governor` 的那行）；无线固定频宽 5G 80MHz（`htmode=HE80`）、2.4G 20MHz（`htmode=HE20`），信道不固定——双 STA 上行时同射频 AP 信道跟随上游，强行固定会断上行，故 `channel` 保持 auto/跟随，改频宽在 LuCI 网络 → 无线编辑对应频段。
+>
 > 首启脚本（99 号）带守卫：主题、采集器开关、会话超时、p7 挂载、TTYD 免密、分流/中断均衡等默认只在全新刷机首次套用，用户手动改过的值在保留配置升级后不被覆盖；保留清单与 p7 隧道备份每次开机仍执行。OpenClash 保留清单只留 `config/`（订阅/节点）和 `custom/`（自定义规则，如苹果域名 DIRECT），不留 `rule_provider/`、`proxy_provider/` 和核心——大文件备份会撑爆 /tmp 导致 LuCI 保留更新失败，核心固件已内置、规则集开机自动重新下载；旧清单里的大文件条目首启时自动清掉。
 
 
