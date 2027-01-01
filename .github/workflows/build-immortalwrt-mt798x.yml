@@ -154,6 +154,16 @@ jobs:
       uses: owenthereal/action-upterm@v1
       if: (github.event.inputs.ssh == 'true' && github.event.inputs.ssh != 'false') || contains(github.event.action, 'ssh')
     
+    - name: 开启 ccache
+      run: |
+        cd openwrt
+        if grep -q '^# CONFIG_CCACHE is not set' .config; then
+          sed -i 's/^# CONFIG_CCACHE is not set/CONFIG_CCACHE=y/' .config
+        elif ! grep -q '^CONFIG_CCACHE=y' .config; then
+          echo 'CONFIG_CCACHE=y' >> .config
+        fi
+        grep '^CONFIG_CCACHE' .config
+
     - name: 下载文件
       run: |
         cd openwrt
