@@ -149,9 +149,15 @@ fi
 # Preserve OpenClash/OpenList data across keep-settings sysupgrade:
 # their packages register no conffiles for these dirs, so sysupgrade
 # would drop nodes/subscriptions and mounts without these entries.
+# OpenClash 只留 config/（订阅与节点配置）和 custom/（自定义覆写规则，
+# 如 apple.com/cdn-apple.com DIRECT），不留 rule_provider/、proxy_provider/
+# 和核心：规则/节点集文件大，备份撑爆 /tmp 会让 LuCI 保留更新中途失败，
+# 且核心固件已内置、规则集开机后自动重新下载（2027-01-01 用户要求）
 # 必须在下面 exit 1 之前：wireless 没生成的那次开机也要先写清单，
 # 否则用户在重试成功前刷机，这几项数据就丢（审计 2026-12-31）
-for p in /etc/openclash/config/ /etc/openclash/custom/ /etc/openclash/rule_provider/ /etc/openclash/proxy_provider/ /etc/openlist2/ /etc/ddnsto/ /etc/ssrplus/ /etc/passwd /etc/shadow; do
+# 先清掉旧版清单里的大文件条目，否则旧行还在、照样备份
+sed -i '\#^/etc/openclash/rule_provider/#d; \#^/etc/openclash/proxy_provider/#d; \#^/etc/openclash/core/#d; \#^/etc/openclash/clash$#d' /etc/sysupgrade.conf 2>/dev/null
+for p in /etc/openclash/config/ /etc/openclash/custom/ /etc/openlist2/ /etc/ddnsto/ /etc/ssrplus/ /etc/passwd /etc/shadow; do
     grep -qx "$p" /etc/sysupgrade.conf 2>/dev/null || echo "$p" >> /etc/sysupgrade.conf
 done
 
