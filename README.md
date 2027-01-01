@@ -9,14 +9,16 @@
 `f2fsck, losetup, mkf2fs, kmod-fs-f2fs, kmod-mmc` 等
 
 添加集成软件包
-`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd（免密，打开直接进 root 终端，勿把 7681 映射公网）, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-app-mwan3, luci-theme-maofan（猫点饭）, luci-theme-argon, luci-theme-vantage、luci-theme-material、luci-theme-design（老 Lua 模板，24.10 可能显示异常）`
+`luci-app-ddnsto, luci-app-easymesh, luci-app-oaf, luci-app-openlist2, luci-app-taskplan, luci-app-ttyd（免密，打开直接进 root 终端，勿把 7681 映射公网）, luci-app-xunlei, luci-app-openclash, luci-app-harbor-file, luci-app-mwan3, luci-app-irqbalance（中断均衡）, luci-theme-maofan（猫点饭）, luci-theme-argon, luci-theme-vantage、luci-theme-material、luci-theme-design（老 Lua 模板，24.10 可能显示异常）`
 
 > 默认主题为猫点饭 `luci-theme-maofan`（含 luci-app-maofan / maofan-data / maofan-stun），另带 Argon（浅色模式在 Argon 设置里选）、Vantage 和 bootstrap 回退，三主题并存、默认猫点饭。
 >
 > 注意：`luci-app-easymesh` 基于 batman-adv + 802.11s，需要开源无线驱动，与本固件的 mtwifi 原厂驱动可能不兼容，组网功能未验证；网速控制 `luci-app-eqos-mtk`、DDNS-GO 已按需删除。WiFi 名双频同名「十三幺」（全新刷机无密码；保留配置升级保留用户已设的 WiFi 名与密码）。OpenClash 插件为 vernesong master 最新版，编译时自动内置 MetaCubeX/mihomo 最新内核（clash_meta）。第七分区 p7 自动挂载到 /mnt/mmcblk0p7，在 Harbor 文件管理里可见；猫点饭仪表盘只显示系统分区（曾尝试 patch 仪表盘改显示 p7，结果把数据接口弄坏导致首页空白，已回退，见下方「已知问题」）。
 >
 > 终端插件 `luci-app-ttyd` 已集成，菜单在 系统 → TTYD 终端，可在网页里直接开 SSH 终端。
-> 首启脚本（99 号）带守卫：主题、采集器开关、会话超时、p7 挂载、TTYD 免密等默认只在全新刷机首次套用，用户手动改过的值在保留配置升级后不被覆盖；保留清单与 p7 隧道备份每次开机仍执行。OpenClash 保留清单只留 `config/`（订阅/节点）和 `custom/`（自定义规则，如苹果域名 DIRECT），不留 `rule_provider/`、`proxy_provider/` 和核心——大文件备份会撑爆 /tmp 导致 LuCI 保留更新失败，核心固件已内置、规则集开机自动重新下载；旧清单里的大文件条目首启时自动清掉。
+> 分流与中断均衡默认开启：packet steering（`network.globals.packet_steering=1`，收包软中断双核分发）+ irqbalance（硬件中断双核均衡，LuCI 服务 → irqbalance 可看/关）。MT7981 双核 A53 + mtwifi/warp 硬件卸载下不冲突：卸载的流走硬件转发不经 CPU，steering 只分发未卸载流的收包处理，同机型 RAX3000M 固件有并开先例；效果待真机验证，关掉在 LuCI 网络 → 接口 → 全局网络选项（分流）与服务 → irqbalance，关后保留配置升级不会强开。
+>
+> 首启脚本（99 号）带守卫：主题、采集器开关、会话超时、p7 挂载、TTYD 免密、分流/中断均衡等默认只在全新刷机首次套用，用户手动改过的值在保留配置升级后不被覆盖；保留清单与 p7 隧道备份每次开机仍执行。OpenClash 保留清单只留 `config/`（订阅/节点）和 `custom/`（自定义规则，如苹果域名 DIRECT），不留 `rule_provider/`、`proxy_provider/` 和核心——大文件备份会撑爆 /tmp 导致 LuCI 保留更新失败，核心固件已内置、规则集开机自动重新下载；旧清单里的大文件条目首启时自动清掉。
 
 
 

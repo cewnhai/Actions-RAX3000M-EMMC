@@ -46,6 +46,24 @@ cur_sessiontime=$(uci -q get luci.sauth.sessiontime)
 case "$cur_sessiontime" in
     ''|3600) uci -q set luci.sauth.sessiontime=86400 ;;
 esac
+# 分流（packet steering）+ 中断均衡（irqbalance）：MT7981 双核，
+# 把收包软中断与硬件中断分散到两核，减轻单核打满。
+# 与 turboacc/warp 硬件卸载不冲突：卸载的流走硬件转发、不经 CPU，
+# steering 只分发未卸载流的收包处理（同机型 RAX3000M 固件有并开先例）。
+# 靠首次标记守卫：首次开启，之后用户关掉升级不再强开
+if [ "$applied" != "1" ]; then
+    uci -q get network.globals >/dev/null 2>&1 || uci set network.globals=globals
+    uci -q set network.globals.packet_steering=1
+    uci commit network
+    uci -q get irqbalance.irqbalance >/dev/null 2>&1 || {
+        uci set irqbalance.irqbalance=irqbalance
+    }
+    uci -q set irqbalance.irqbalance.enabled=1
+    uci commit irqbalance
+    /etc/init.d/irqbalance enable 2>/dev/null || true
+    /etc/init.d/irqbalance start 2>/dev/null || true
+fi
+
 uci -q set luci.main.rax_defaults_applied=1
 uci commit luci
 # 注意：luci.sauth.sessionlimit 这个选项在 OpenWrt 24.10 的 LuCI（dispatcher.uc）
